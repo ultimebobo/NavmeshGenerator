@@ -409,6 +409,88 @@ namespace
         assert(std::any_of(accessedRoof.mesh.vertices.begin(), accessedRoof.mesh.vertices.end(),
                            [](auto vertex) { return vertex.z == 400; }));
     }
+
+    void CheckOffsetAuthoredPortalPartitions()
+    {
+        using namespace navmesh::core;
+        std::array<CandidateNavMesh, 2> candidates;
+        // Offset authored portals meet at a generated CELL seam. Refining the narrow
+        // corner floor must keep new ordinary vertices inside every rotated CELL.
+        for (const float offset : {0.0F, -180224.0F, 131072.0F})
+        {
+            for (int rotation{}; rotation < 4; ++rotation)
+            {
+                const auto transform = [&](Vec3 point)
+                {
+                    for (int turn{}; turn < rotation; ++turn)
+                    {
+                        point = {-point.y, point.x, point.z};
+                    }
+                    return point + Vec3{offset, offset, 0};
+                };
+                candidates[0] = {};
+                candidates[0].mesh.vertices = {{4000, -2.5F, 0}, {4096, -2.5F, 0}, {4096, 1, 0}};
+                candidates[0].mesh.polygons = {{.vertices = {0, 1, 2}}};
+                candidates[0].polygonSourceTriangles = {7};
+                candidates[0].polygonContributingTriangles = {{7}};
+                candidates[0].regions = {{.id = 0, .polygons = {0}}};
+                candidates[0].borderLinks = {{0, 0, 100, 0, 0}};
+                candidates[1] = {};
+                candidates[1].mesh.vertices = {{4096, -2.5F, 0}, {4192, -2.5F, 0}, {4096, 1, 0}, {4096, 0.5F, 0}};
+                candidates[1].mesh.polygons = {{.vertices = {0, 1, 3}}, {.vertices = {3, 1, 2}}};
+                candidates[1].polygonSourceTriangles = {7, 7};
+                candidates[1].polygonContributingTriangles = {{7}, {7}};
+                candidates[1].regions = {{.id = 0, .polygons = {0, 1}}};
+                candidates[1].borderLinks = {{0, 0, 200, 0, 0}};
+                auto offsetCells = std::array<GeneratedCellCandidate, 2>{
+                    {{1, 1, {{0, 0, -100}, {4096, 4096, 100}}, &candidates[0]},
+                     {2, 1, {{4096, 0, -100}, {8192, 4096, 100}}, &candidates[1]}}};
+                for (auto &cell : offsetCells)
+                {
+                    AABB bounds;
+                    bounds.Expand(transform(cell.bounds.min));
+                    bounds.Expand(transform(cell.bounds.max));
+                    cell.bounds = bounds;
+                    for (auto &vertex : cell.candidate->mesh.vertices)
+                    {
+                        vertex = transform(vertex);
+                    }
+                    RefreshCandidateTopology(*cell.candidate);
+                }
+                candidates[0].exits = {
+                    {.referenceId = 300, .position = transform({4095, -1, 0}), .region = 0, .polygon = 0}};
+                assert(StitchGeneratedCandidates(offsetCells) == 2);
+                VerifyPortals(offsetCells);
+                assert(candidates[0].exits[0].polygon && candidates[0].exits[0].region == 0);
+                for (const auto &cell : offsetCells)
+                {
+                    const auto &candidate = *cell.candidate;
+                    assert(candidate.regions.size() == 1 && candidate.regions[0].area == 168);
+                    std::set<std::uint32_t> endpoints;
+                    for (const auto &link : candidate.borderLinks)
+                    {
+                        const auto &face = candidate.mesh.polygons[link.polygon];
+                        endpoints.insert(face.vertices[link.edge]);
+                        endpoints.insert(face.vertices[(link.edge + 1) % 3]);
+                    }
+                    for (std::uint32_t vertex{}; vertex < candidate.mesh.vertices.size(); ++vertex)
+                    {
+                        const auto point = candidate.mesh.vertices[vertex];
+                        const auto tolerance = endpoints.contains(vertex) ? AuthoredBorderTolerance : 0.0F;
+                        assert(point.x >= cell.bounds.min.x - tolerance && point.x <= cell.bounds.max.x + tolerance);
+                        assert(point.y >= cell.bounds.min.y - tolerance && point.y <= cell.bounds.max.y + tolerance);
+                    }
+                    for (std::size_t polygon{}; polygon < candidate.mesh.polygons.size(); ++polygon)
+                    {
+                        assert(candidate.polygonSourceTriangles[polygon] == 7);
+                        assert(candidate.polygonContributingTriangles[polygon] == std::vector<std::size_t>{7});
+                    }
+                }
+                assert(StitchGeneratedCandidates(offsetCells) == 0);
+                VerifyPortals(offsetCells);
+            }
+        }
+    }
 } // namespace
 
 /// A wall enclosure with a teleport gate must not acquire a route into the surrounding scenery floor.
@@ -568,6 +650,7 @@ void TestGeneratedLandingSeams()
 
 void TestGeneratedBatchTopology()
 {
+    CheckOffsetAuthoredPortalPartitions();
     using namespace navmesh::core;
     {
         auto candidate = Floor(0, 0, 0);

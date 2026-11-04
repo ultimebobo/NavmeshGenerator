@@ -432,7 +432,7 @@ Shared corner heights are planned together; established portal endpoints remain 
 Linking repeats until corner welding exposes no new compatible shared intervals.
 Different authored corner heights use separate vertices and climb-compatible internal
 edges. Thin float-coordinate strips use boundary triangulation when an interior
-centroid cannot be represented.
+centroid cannot be represented or would lie outside the CELL due to offset authored portals.
 Triangle subdivision preserves regions, flags, source joins and door anchors. Exact
 XY edge matching and mutual nearest-height adjacency distinguish thin edges and
 stacked floors; contour tracing follows incident triangle adjacency.

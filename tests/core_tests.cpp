@@ -641,6 +641,9 @@ namespace
             Require(!navmesh::skyrim::WriteNavmeshOverride(root / "outside", {source}, resolved, *selected, outside,
                                                            output, error));
             Require(error.find("outside") != std::string::npos);
+            Require(error.contains("CELL 00000100 'TransitionCell' grid=(12, -4)"));
+            Require(error.contains("vertex=") && error.contains("position=(") && error.contains("xy_bounds="));
+            Require(error.contains("portal_tolerance=0"));
         }
         if (!linkSecondary)
         {
@@ -762,6 +765,12 @@ namespace
         }
         for (const auto vertex : candidate.mesh.vertices)
         {
+            if (vertex.x < bounds.min.x || vertex.x > bounds.max.x || vertex.y < bounds.min.y ||
+                vertex.y > bounds.max.y)
+            {
+                Require(std::any_of(matchedVertices.begin(), matchedVertices.end(),
+                                    [&](Vec3 other) { return equal(vertex, other); }));
+            }
             if (vertex.x == bounds.min.x || vertex.x == bounds.max.x || vertex.y == bounds.min.y ||
                 vertex.y == bounds.max.y)
             {

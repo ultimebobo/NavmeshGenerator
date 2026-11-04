@@ -30,7 +30,8 @@ namespace navmesh::core
      * are welded within both movement profiles' climb limits, sharing height correction
      * in proportion to each original triangle's interior depth so thin clipped floors
      * do not absorb a broad neighbor's full height discrepancy. New fan centers follow
-     * the adjusted triangle corners. Stacked floors are matched
+     * the adjusted triangle corners and stay within the CELL bounds; offset portal
+     * fans use boundary triangulation when their centers would lie outside. Stacked floors are matched
      * by nearest compatible height. Authored portal endpoints are immutable constraints.
      * Different authored corner heights retain separate endpoints joined by
      * climb-compatible internal edges. Triangulation preserves interior edges,

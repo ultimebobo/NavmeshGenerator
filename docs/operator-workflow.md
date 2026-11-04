@@ -133,7 +133,9 @@ show operation duration, time since activity and, after a collected CELL result,
 time since completion. Worker counts describe the last published snapshot. Log
 failures warn without changing the processing result. Failed runs save a bounded
 `bug-report.txt` suitable for pasting into a text-only bug report, with build
-identity, selection, settings and the failure reason. NAVM connection failures
+identity, selection, settings and the failure reason. Generated exterior bounds failures
+identify the CELL, grid position, offending vertex, permitted bounds and portal allowance.
+NAVM connection failures
 identify the winning plugin, CELL and NAVM, the failed table/index or identity
 mapping, and bounded byte evidence where applicable. Copy this text when reporting
 a failure; retain the full JSON reports and log for follow-up investigation.

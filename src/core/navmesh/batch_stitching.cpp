@@ -393,7 +393,8 @@ namespace
      * remain shared with untouched triangles. Complete audit joins and region membership
      * are copied to every child; door anchors follow the child containing their XY point.
      */
-    RefinedEdges ApplyPartitions(CandidateNavMesh &candidate, const std::map<EdgeIndex, std::vector<Vec3>> &cuts)
+    RefinedEdges ApplyPartitions(CandidateNavMesh &candidate, const std::map<EdgeIndex, std::vector<Vec3>> &cuts,
+                                 const AABB &bounds)
     {
         const auto original = candidate.mesh;
         std::vector<std::vector<std::uint32_t>> descendants(original.polygons.size());
@@ -515,7 +516,10 @@ namespace
                  candidate.mesh.vertices[face.vertices[2]]) /
                 3.0F;
             std::vector<std::array<std::uint32_t, 3>> refined;
-            bool interiorCenter = true;
+            // Authored portal endpoints can extend beyond the CELL. Their
+            // allowance does not apply to a new interior subdivision vertex.
+            bool interiorCenter = centerPoint.x >= bounds.min.x && centerPoint.x <= bounds.max.x &&
+                                  centerPoint.y >= bounds.min.y && centerPoint.y <= bounds.max.y;
             for (std::size_t edge{}; edge < outline.size(); ++edge)
             {
                 const auto a = candidate.mesh.vertices[outline[edge]];
@@ -540,8 +544,8 @@ namespace
             }
             else
             {
-                // A thin clipped triangle may contain no representable float
-                // centroid. Boundary triangulation needs no new interior point.
+                // Boundary triangulation preserves offset portals and thin
+                // clipped floors without introducing an interior sample.
                 std::vector<Vec3> points;
                 std::vector<std::uint32_t> boundary;
                 for (const auto vertex : outline)
@@ -738,7 +742,7 @@ namespace navmesh::core
             {
                 try
                 {
-                    lookups.push_back(ApplyPartitions(*cells[index].candidate, cuts[index]));
+                    lookups.push_back(ApplyPartitions(*cells[index].candidate, cuts[index], cells[index].bounds));
                 }
                 catch (const std::runtime_error &error)
                 {

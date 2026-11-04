@@ -1645,7 +1645,16 @@ bool navmesh::skyrim::WriteNavmeshOverrides(
                     vertex.y < static_cast<float>(y) * 4096.0F - tolerance ||
                     vertex.y > (static_cast<float>(y) + 1.0F) * 4096.0F + tolerance)
                 {
-                    return fail("Generated NAVM extends outside the selected exterior CELL.");
+                    error = std::format("Generated NAVM extends outside the selected exterior CELL.\n"
+                                        "CELL {:08X} '{}' grid=({}, {}) vertex={} position=({}, {}, {}) "
+                                        "xy_bounds=({}, {})..({}, {}) portal_tolerance={}",
+                                        cell.id,
+                                        cell.editorId.size() > 128 ? cell.editorId.substr(0, 128) + "...[truncated]"
+                                                                   : cell.editorId,
+                                        x, y, index, vertex.x, vertex.y, vertex.z, static_cast<float>(x) * 4096.0F,
+                                        static_cast<float>(y) * 4096.0F, (static_cast<float>(x) + 1.0F) * 4096.0F,
+                                        (static_cast<float>(y) + 1.0F) * 4096.0F, tolerance);
+                    return false;
                 }
             }
         }
